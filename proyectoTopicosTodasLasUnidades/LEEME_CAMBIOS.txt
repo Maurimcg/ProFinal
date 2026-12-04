@@ -213,3 +213,10 @@ que podían ocultar las modificaciones del código. NetBeans vuelve a generarlas
   datos quedan sin cambios, porque no hay DROP y las llaves impiden duplicados.
 - Verificado en Oracle XE 18c: base nueva (script completo y 00 a 04), segunda
   ejecución del completo sobre la misma base (mismos conteos antes y después) y 05.
+
+10. Cuota del tablespace USERS
+
+- 00_crear_usuario.sql y TP_U3_AD_script_completo.sql crean el usuario con
+  QUOTA 20M ON USERS en lugar de QUOTA UNLIMITED ON USERS.
+- Verificado en Oracle XE 18c: la cuota queda en 20 MB y el esquema completo con
+  sus datos de prueba ocupa alrededor de 1.25 MB.
