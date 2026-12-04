@@ -78,8 +78,8 @@ BaseDatos/
 - 01_DDL_esquema.sql: permite NULL en seis columnas de domicilio.
 - 05_domicilio_solo_estado.sql: migración manual de respaldo para la base existente.
 - TP_U3_AD_script_completo.sql: script recibido, adaptado para instalación nueva
-  con las seis columnas opcionales, sin DROP USER ni DROP TABLE y con detención
-  ante errores de SQL. Se conservan catálogos, datos de prueba, consultas y llaves.
+  con las seis columnas opcionales, sin DROP USER ni DROP TABLE
+  (ver sección 9: ya no se detiene ante errores). Se conservan catálogos, datos de prueba, consultas y llaves.
 - Se conservan claves, Estado obligatorio y validación del código postal si se captura.
 
 3. Hilos: ubicación y explicación para evaluación
@@ -202,3 +202,14 @@ que podían ocultar las modificaciones del código. NetBeans vuelve a generarlas
   una espera artificial de 1.5 s por conexión: la capa aparece en cada operación,
   se quita al terminar, y tres clics extra en Guardar durante la carga no
   registraron un segundo alumno. Con la base sin espera, la capa no se queda.
+
+9. Scripts SQL sin comentarios
+
+- Los siete scripts de BaseDatos (00 a 05 y TP_U3_AD_script_completo.sql) quedaron
+  sin comentarios y sin la línea WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK.
+- Siguen siendo para una base nueva: crean el usuario, las tablas y los datos sin
+  errores. Si se vuelven a ejecutar sobre una base existente ya no se detienen:
+  cada sentencia repetida marca su error (ORA-01920, ORA-00955 y ORA-00001) y los
+  datos quedan sin cambios, porque no hay DROP y las llaves impiden duplicados.
+- Verificado en Oracle XE 18c: base nueva (script completo y 00 a 04), segunda
+  ejecución del completo sobre la misma base (mismos conteos antes y después) y 05.

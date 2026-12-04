@@ -1,14 +1,3 @@
--- 01_DDL_esquema.sql
--- Instalacion nueva; ejecutar en orden 00, 01, 02, 03 y 04.
--- Conectar como TP_U3_AD / 123.
--- No combinar estos pasos con el script completo.
-
-WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
-
--- -----------------------------------------------------------------------------
---  CATALOGOS
--- -----------------------------------------------------------------------------
--- Clave fija de una letra: 'M' = Mujer, 'H' = Hombre
 CREATE TABLE CAT_SEXOS (
    ID_SEXO      CHAR(1)       NOT NULL,
    DESCRIPCION  VARCHAR2(15)  NOT NULL,
@@ -42,15 +31,6 @@ CREATE TABLE CAT_MATERIAS (
    CONSTRAINT CK_CAT_MATERIAS_ESTATUS CHECK (ESTATUS IN ('A', 'I'))
 );
 
-
--- -----------------------------------------------------------------------------
---  ALUMNO
---  Reglas tomadas de ValidadorAlumno y AlumnoController:
---    - El numero de control identifica al alumno (llave primaria).
---    - Correo unico sin distinguir mayusculas (equalsIgnoreCase) y con
---      el mismo formato que valida la aplicacion.
---    - Semestre de 1 a 12, promedio de 0 a 10.
--- -----------------------------------------------------------------------------
 CREATE TABLE ALUMNO (
    NO_CONTROL        VARCHAR2(10)   NOT NULL,
    NOMBRE            VARCHAR2(50)   NOT NULL,
@@ -72,16 +52,8 @@ CREATE TABLE ALUMNO (
    CONSTRAINT CK_ALUMNO_ESTATUS    CHECK (ESTATUS IN ('A', 'I'))
 );
 
--- Correo unico sin importar mayusculas/minusculas
 CREATE UNIQUE INDEX UQ_ALUMNO_CORREO ON ALUMNO (LOWER(CORREO));
 
-
--- -----------------------------------------------------------------------------
---  DOMICILIO (1:1 con ALUMNO)
---  Solo Estado es obligatorio en el formulario. Los demas campos son opcionales
---  y se conservan para compatibilidad e historial.
---  Si se borra fisicamente un alumno, su domicilio se borra con el.
--- -----------------------------------------------------------------------------
 CREATE TABLE DOMICILIO (
    ID_DOMICILIO   NUMBER(10)    GENERATED ALWAYS AS IDENTITY,
    NO_CONTROL     VARCHAR2(10)  NOT NULL,
@@ -100,11 +72,6 @@ CREATE TABLE DOMICILIO (
    CONSTRAINT CK_DOMICILIO_CP     CHECK (REGEXP_LIKE(CODIGO_POSTAL, '^[0-9]{5}$'))
 );
 
-
--- -----------------------------------------------------------------------------
---  ALUMNO_MATERIA (N:M entre ALUMNO y CAT_MATERIAS)
---  El maximo de 7 materias por alumno lo sigue validando la aplicacion.
--- -----------------------------------------------------------------------------
 CREATE TABLE ALUMNO_MATERIA (
    NO_CONTROL  VARCHAR2(10)  NOT NULL,
    ID_MATERIA  NUMBER(4)     NOT NULL,
