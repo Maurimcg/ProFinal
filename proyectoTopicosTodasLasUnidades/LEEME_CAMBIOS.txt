@@ -86,12 +86,12 @@ BaseDatos/
 
 Archivo: TP_U3_A1/src/main/java/views/VentanaConsulta.java
 Método: cargarCatalogo(), línea 136.
-- Línea 149: new Thread(..., "carga-catalogos").start(). El hilo obtiene carreras,
+- Línea 150: new Thread(..., "carga-catalogos").start(). El hilo obtiene carreras,
   sexos y estados mediante CatalogoController. Estas operaciones usan Oracle y
   podrían tardar; al moverlas a un hilo, no bloquean la ventana de consulta.
-- Línea 161: SwingUtilities.invokeLater() aplica los modelos a los JComboBox,
+- Línea 162: SwingUtilities.invokeLater() aplica los modelos a los JComboBox,
   habilita los controles y actualiza la etiqueta en el EDT.
-- Línea 177: también usa invokeLater() para el mensaje de error.
+- Línea 179: también usa invokeLater() para el mensaje de error.
 - Durante la carga, Mostrar y los combos dependientes de Oracle están deshabilitados.
   Si la ventana se cerró, isDisplayable() evita actualizar una ventana descartada.
   El EDT es el hilo de Swing, normalmente AWT-EventQueue-0.
@@ -102,7 +102,7 @@ Método: cargarCatalogo(), línea 136.
   con JFileChooser, añade extensión PDF si falta y confirma reemplazos. No permite
   exportar sin registros. ReporteAlumnos.generar() toma los datos actuales de JTable,
   no vuelve a consultar Oracle ni ignora filtros. Guarda primero en un temporal.
-- VentanaAlta.java, línea 859: jButtonCancelarActionPerformed(). YES_OPTION abre
+- VentanaAlta.java, línea 862: jButtonCancelarActionPerformed(). YES_OPTION abre
   Inicio y dispone Alta; NO_OPTION o cerrar el diálogo conserva la captura.
 
 5. Verificación y límites
@@ -179,3 +179,26 @@ que podían ocultar las modificaciones del código. NetBeans vuelve a generarlas
 - En esta revision se verifico el XML, los cambios de fuente y la consistencia
   de los scripts; no se ejecuto Oracle 19c ni NetBeans. Las pruebas de los
   apartados anteriores corresponden a las revisiones previas.
+
+8. Pantalla de carga (spinner) entre ventanas y clics
+
+- Nueva clase TP_U3_A1/src/main/java/views/Cargando.java. Muestra sobre la
+  ventana una capa semitransparente con un spinner y un mensaje mientras se
+  consulta o se guarda en Oracle. No se agregaron dependencias Maven.
+- Las operaciones con la base corren en segundo plano con SwingWorker, por eso la
+  ventana no se congela y el spinner puede girar. Al terminar, el resultado se
+  aplica en el EDT con la capa ya oculta.
+- La capa bloquea clics y teclado desde el primer momento: evita, por ejemplo,
+  presionar Guardar dos veces. Solo se dibuja si la operación tarda más de
+  300 ms, para que no parpadee cuando Oracle responde al instante.
+- Dónde aparece: carga de catálogos al abrir Alta, Edición y Consulta; Guardar en
+  Alta y en Edición; Mostrar; Más información; Editar; Eliminar y Generar PDF.
+- En Edición, los datos del alumno se colocan después de cargar los catálogos.
+- VentanaConsulta conserva su hilo "carga-catalogos" (sección 3); solo se agregó
+  Cargando.mostrar() antes de iniciarlo y Cargando.ocultar() en cada invokeLater().
+  Las líneas de la sección 3 se actualizaron.
+- No cambian los DAO, los controladores, la base de datos ni los archivos .form.
+- Pruebas: compilación con Maven y JDK 25; prueba gráfica contra Oracle XE 18c con
+  una espera artificial de 1.5 s por conexión: la capa aparece en cada operación,
+  se quita al terminar, y tres clics extra en Guardar durante la carga no
+  registraron un segundo alumno. Con la base sin espera, la capa no se queda.

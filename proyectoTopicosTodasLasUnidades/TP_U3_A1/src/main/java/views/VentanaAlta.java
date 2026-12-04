@@ -65,22 +65,25 @@ public class VentanaAlta extends javax.swing.JFrame
         jListMaterias.setVisibleRowCount(6);
         jListMaterias.setFixedCellWidth(320);
 
+        // Los catálogos se consultan en segundo plano con la pantalla de carga encima.
         CatalogoController catalogo = new CatalogoController();
-        try
-        {
-            jCbEstado.setModel(new javax.swing.DefaultComboBoxModel<>(catalogo.obtenerEstados().toArray(new ItemCatalogo[0])));
-            jCbSexo.setModel(new javax.swing.DefaultComboBoxModel<>(catalogo.obtenerSexo().toArray(new ItemCatalogo[0])));
-            jCbCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(catalogo.obtenerCarrera().toArray(new ItemCatalogo[0])));
-            jListMaterias.setListData(catalogo.obtenerMaterias().toArray(new ItemCatalogo[0]));
-        } catch (AppException e)
-        {
-            log.error("Error al cargar los catálogos", e);
-            jButtonGuardar.setEnabled(false);
-            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE));
-        }
+        Cargando.ejecutar(this, "Cargando catálogos…",
+                () -> List.of(catalogo.obtenerEstados(), catalogo.obtenerSexo(),
+                        catalogo.obtenerCarrera(), catalogo.obtenerMaterias()),
+                listas -> {
+                    jCbEstado.setModel(new javax.swing.DefaultComboBoxModel<>(listas.get(0).toArray(new ItemCatalogo[0])));
+                    jCbSexo.setModel(new javax.swing.DefaultComboBoxModel<>(listas.get(1).toArray(new ItemCatalogo[0])));
+                    jCbCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(listas.get(2).toArray(new ItemCatalogo[0])));
+                    jListMaterias.setListData(listas.get(3).toArray(new ItemCatalogo[0]));
+                },
+                e -> {
+                    log.error("Error al cargar los catálogos", e);
+                    jButtonGuardar.setEnabled(false);
+                    JOptionPane.showMessageDialog(this,
+                            e.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                });
     }
 
     @SuppressWarnings("unchecked")
@@ -797,27 +800,27 @@ public class VentanaAlta extends javax.swing.JFrame
         );
 
         // GUARDA ALUMNO (alumno, domicilio y materias en una sola transacción)
-        try
-        {
-            controllerAlta.agregarAlumno(nuevoAlumno);
-        } catch (AppException e)
-        {
-            log.warn("Alta rechazada, No. control {}: {}", noControl, e.getMessage());
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "No se pudo guardar",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        // ALUMNO GUARDADO
-        JOptionPane.showMessageDialog(this,
-                "Alumno guardado correctamente.",
-                "Alumno guardado",
-                JOptionPane.INFORMATION_MESSAGE);
-        log.info("Alumno registrado exitosamente. Control: {} | Nombre: {}", noControl, nombre + apPaterno + apMaterno);
+        // Se guarda en segundo plano con la pantalla de carga encima.
+        Cargando.ejecutar(this, "Guardando alumno…",
+                () -> controllerAlta.agregarAlumno(nuevoAlumno),
+                resultado -> {
+                    // ALUMNO GUARDADO
+                    JOptionPane.showMessageDialog(this,
+                            "Alumno guardado correctamente.",
+                            "Alumno guardado",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    log.info("Alumno registrado exitosamente. Control: {} | Nombre: {}", noControl, nombre + apPaterno + apMaterno);
 
-        // LIMPIA TODOS LOS CAMPOS
-        limpiar();
+                    // LIMPIA TODOS LOS CAMPOS
+                    limpiar();
+                },
+                e -> {
+                    log.warn("Alta rechazada, No. control {}: {}", noControl, e.getMessage());
+                    JOptionPane.showMessageDialog(this,
+                            e.getMessage(),
+                            "No se pudo guardar",
+                            JOptionPane.WARNING_MESSAGE);
+                });
     }//GEN-LAST:event_jButtonGuardarActionPerformed
 
     private void limpiar()
