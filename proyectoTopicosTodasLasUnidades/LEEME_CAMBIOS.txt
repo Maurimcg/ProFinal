@@ -1,0 +1,181 @@
+PROYECTO DE TÓPICOS DE PROGRAMACIÓN — SISTEMA DE CONTROL ESCOLAR
+
+1. Abrir el proyecto en NetBeans
+
+- Descomprimir el ZIP completo. Conservar las carpetas TP_U3_A1,
+  ValidacionAlumno y BaseDatos juntas.
+- En NetBeans, abrir primero ValidacionAlumno. Usar JDK 25 o un JDK posterior
+  compatible con release 25 (el valor original de ambos pom.xml).
+- En ValidacionAlumno ejecutar la meta Maven install (Run Maven > Goals > install,
+  o mvn clean install desde su carpeta si Maven está disponible). Esto instala
+  la biblioteca de validaciones local que ya utiliza el proyecto principal.
+- Abrir TP_U3_A1, hacer Clean and Build y después Run Project. La clase principal
+  quedó configurada como app.Main. No se necesita cambiar las dependencias.
+- Si Oracle ya está configurado, no ejecutar otra vez los scripts de creación.
+  La aplicación revisa la obligatoriedad de los campos de domicilio antes de
+  guardar. Si es necesario, ejecuta únicamente el ALTER TABLE equivalente a
+  BaseDatos/05_domicilio_solo_estado.sql, fuera de la transacción del alumno.
+  No hace falta ejecutar ese archivo manualmente si el ajuste automático funciona.
+  Si Oracle no permite el ALTER, ejecutar 05 como TP_U3_AD y volver a guardar.
+  Para una instalación nueva, BaseDatos/TP_U3_AD_script_completo.sql integra
+  el script suministrado por el equipo: usa NO_CONTROL y sexo H/M, con domicilio
+  opcional excepto Estado. Solo ejecutarlo como SYSDBA si la base es nueva.
+  Los scripts 00 a 04 ahora coinciden con el completo: solo para instalacion nueva.
+  La clase database.Conexion conserva la URL, usuario y contraseña originales.
+  Si el servicio o credenciales de tu instalación son diferentes, usa los de
+  tu Oracle. Los scripts actualizados están en BaseDatos.
+
+2. Cambios por archivo
+
+TP_U3_A1/src/main/java/views/
+- VentanaInicio.java/.form: barra de navegación de ancho completo, tamaños
+  adaptados a pantalla, botones e iconos, eliminación de navegación redundante.
+- VentanaAlta.java/.form: botón Cancelar con confirmación. No conserva la ventana
+  anterior al aceptar; no registra datos sin guardar. Si se rechaza, el formulario
+  permanece abierto con toda la captura. En Domicilio solo queda Estado, que sigue siendo obligatorio.
+  Los demás campos se guardan como NULL. Las otras validaciones se conservan.
+- VentanaEdicion.java/.form: título correcto, diseño uniforme, desplazamiento
+  horizontal si hace falta y conservación del botón Cancelar y No. Control bloqueado.
+  Domicilio solo muestra Estado. Se conservan los campos históricos existentes
+  en Oracle, porque la edición actualiza únicamente ID_ESTADO. Guardar ya no
+  tiene un ancho fijo que pueda truncar su texto.
+- VentanaConsulta.java/.form: ajuste de paneles, tabla de solo lectura, encabezados
+  visibles aun sin resultados, barras de desplazamiento, estado de consulta,
+  controles de PDF y carga de catálogos mediante un hilo secundario. Se conservan
+  seis filtros (sin Apellido paterno ni Correo electrónico) y los accesos de
+  información, edición y baja lógica. La tabla tiene 11 columnas, con nombre
+  completo y sin columnas duplicadas de apellidos. Correo se conserva en la tabla.
+  Promedio: 9 muestra 9.00 <= promedio < 10; 9.2 muestra 9.20 <= promedio
+  < 10; 10 solo muestra 10. El PDF utiliza el resultado filtrado.
+- EstiloVentanas.java: configuración visual común; redimensionamiento según la
+  pantalla, botones y carga de iconos con variantes para pantallas de alta densidad.
+- ReporteAlumnos.java: exportación de las ocho columnas informativas de la tabla,
+  incluyendo encabezados repetidos por página. Las tres columnas con iconos de
+  acciones no se imprimen. Se eligió A3 horizontal por el número y ancho de columnas.
+  Se reutiliza OpenPDF 2.0.5, que ya estaba declarado en el pom.xml original.
+  No se añadió ni sustituyó ninguna dependencia Maven.
+
+TP_U3_A1/src/main/resources/images/
+- Se redibujaron los símbolos utilizados (birrete, usuario, agregar, buscar,
+  información, edición y eliminación) desde trazados vectoriales, con variantes
+  de 1x, 2x, 3x y 4x. Se aumentó el tamaño de los iconos de usuario y de Inicio.
+  Se conservaron los nombres base y no se agregaron dependencias.
+
+TP_U3_A1/src/main/java/controller/, database/, exception/ y ValidacionAlumno/
+- Comentarios breves sobre acceso a datos, controladores, validaciones y manejo
+  de errores. La biblioteca de validación no cambia.
+- EsquemaOracle.java: identifica la llave (ID_ALUMNO o NO_CONTROL) y realiza
+  la migración no destructiva antes de guardar, cuando es necesaria.
+- AlumnoDAO.java y CatalogoDAO.java: compatibilidad con ambas llaves y con sexo
+  numérico o CHAR H/M; las transacciones y baja lógica se mantienen.
+- MensajesError.java: ORA-01400/01407 muestran el nombre concreto de la columna
+  obligatoria y su etiqueta en español.
+
+TP_U3_A1/pom.xml
+- Solo se corrige exec.mainClass: app.Main en lugar de una clase inexistente.
+
+BaseDatos/
+- 01_DDL_esquema.sql: permite NULL en seis columnas de domicilio.
+- 05_domicilio_solo_estado.sql: migración manual de respaldo para la base existente.
+- TP_U3_AD_script_completo.sql: script recibido, adaptado para instalación nueva
+  con las seis columnas opcionales, sin DROP USER ni DROP TABLE y con detención
+  ante errores de SQL. Se conservan catálogos, datos de prueba, consultas y llaves.
+- Se conservan claves, Estado obligatorio y validación del código postal si se captura.
+
+3. Hilos: ubicación y explicación para evaluación
+
+Archivo: TP_U3_A1/src/main/java/views/VentanaConsulta.java
+Método: cargarCatalogo(), línea 136.
+- Línea 149: new Thread(..., "carga-catalogos").start(). El hilo obtiene carreras,
+  sexos y estados mediante CatalogoController. Estas operaciones usan Oracle y
+  podrían tardar; al moverlas a un hilo, no bloquean la ventana de consulta.
+- Línea 161: SwingUtilities.invokeLater() aplica los modelos a los JComboBox,
+  habilita los controles y actualiza la etiqueta en el EDT.
+- Línea 177: también usa invokeLater() para el mensaje de error.
+- Durante la carga, Mostrar y los combos dependientes de Oracle están deshabilitados.
+  Si la ventana se cerró, isDisplayable() evita actualizar una ventana descartada.
+  El EDT es el hilo de Swing, normalmente AWT-EventQueue-0.
+
+4. PDF y Cancelar
+
+- VentanaConsulta.java, método jButtonPdfActionPerformed(). Solicita ubicación
+  con JFileChooser, añade extensión PDF si falta y confirma reemplazos. No permite
+  exportar sin registros. ReporteAlumnos.generar() toma los datos actuales de JTable,
+  no vuelve a consultar Oracle ni ignora filtros. Guarda primero en un temporal.
+- VentanaAlta.java, línea 859: jButtonCancelarActionPerformed(). YES_OPTION abre
+  Inicio y dispone Alta; NO_OPTION o cerrar el diálogo conserva la captura.
+
+5. Verificación y límites
+
+Se ejecutó javac con Java 21 y una prueba gráfica Swing en una pantalla virtual.
+Debido a que no estaban disponibles Maven, JDK 25, FlatLaf, JCalendar, SLF4J ni
+OpenPDF 2.0.5, la comprobación utilizó adaptadores temporales de las dependencias
+no disponibles, Metal como apariencia de prueba y iText 2.1.7 (API com.lowagie)
+para verificar la exportación. Ninguno de estos adaptadores ni esa biblioteca
+alternativa está incluido en el ZIP. El proyecto conserva sus dependencias reales.
+
+Pruebas realizadas con datos y conexión JDBC simulados:
+- Compilación de todas las clases Java con las condiciones anteriores.
+- Apertura de Inicio, Consulta, Alta y Edición; visualización gráfica.
+- Navegación Inicio -> Consulta -> Alta; disposición de las ventanas anteriores.
+- Carga de catálogos fuera del EDT y actualización de combos dentro del EDT.
+- Consulta de dos alumnos de prueba, filtro de carrera, tabla no editable,
+  eliminación del resultado anterior al cambiar filtros y bloqueo de exportación vacía.
+- Generación de un PDF de prueba con únicamente el registro filtrado; extracción
+  y revisión visual de su contenido, usando la biblioteca compatible de prueba.
+- Cancelar en Alta: No conserva la captura; Sí deja una sola ventana Inicio.
+- Verificación de que No. Control en Edición permanece no editable.
+- XML de los cuatro .form bien formado, componentes y manejadores coincidentes.
+- Dependencias Maven conservadas.
+- Alta y Edición con solo Estado verificadas mediante un controlador simulado.
+- Seis filtros, 11 columnas y PDF filtrado sin columnas duplicadas comprobados.
+- Iconos multirresolución comprobados hasta 4x.
+
+Pendiente en el equipo donde se realizará la evaluación:
+- Clean and Build con JDK 25 y todas las dependencias Maven reales.
+- Abrir el diseñador de NetBeans y verificar los cuatro formularios con FlatLaf.
+- Con Oracle 19c activo, registrar, editar y dar de baja un alumno de prueba;
+  comprobar las restricciones y consultas de la BD después del ajuste automático.
+  No se ejecutó CRUD ni la migración en Oracle real aquí.
+- Probar todos los filtros con los datos reales y guardar el PDF desde el selector
+  de archivos, incluyendo cancelación, reemplazo, permisos y un reporte multipágina.
+- Confirmar la presentación en la resolución y escalado de Windows de su equipo.
+
+Se eliminaron las carpetas target del ZIP de entrega porque eran binarios antiguos
+que podían ocultar las modificaciones del código. NetBeans vuelve a generarlas.
+
+6. Pruebas de esta revisión
+
+- Compilación de todas las clases con javac 21 y adaptadores temporales.
+- Prueba gráfica de Edición: tres componentes de domicilio, número de control
+  no editable y guardado simulado con Estado.
+- ORA-01400 para MUNICIPIO y ORA-01407 para CORREO: mensajes específicos comprobados.
+- Filtro 9: incluye 9.00, 9.20, 9.90 y 9.99; excluye 8.99 y 10.
+- Filtro 9,2: incluye 9.20, 9.90 y 9.99; filtro 10: incluye únicamente 10.
+- PDF de prueba: cuatro registros del filtro 9 y encabezados correspondientes.
+- JDBC simulado: alta, edición y baja lógica con ID_ALUMNO y NO_CONTROL;
+  parámetros de sexo correctos, migración antes de guardar y sin repetir DDL
+  cuando las columnas ya son opcionales. Edición solo actualiza ID_ESTADO.
+- Estas pruebas no sustituyen una ejecución real de SQL en Oracle. El script
+  completo y el ALTER automático aún deben verificarse en Oracle 19c real.
+
+7. Revision del 3 de diciembre (SQL y Consulta)
+
+- VentanaConsulta.java y .form: etiqueta Promedio, sin la palabra desde.
+  Se conserva el filtro por rango implementado anteriormente.
+- mostrarInfo(): en Domicilio se muestra solo el nombre del Estado. No se
+  eliminan los datos de domicilio guardados en Oracle.
+- BaseDatos/TP_U3_AD_script_completo.sql: basado en el ultimo archivo recibido
+  (TP_U3_AD_script_completo_.sql), con catalogos y datos de prueba ASCII.
+  Se retiraron DROP USER y DROP TABLE para evitar perdida de datos y se
+  conservaron las columnas de domicilio opcionales y el Estado obligatorio.
+- Los scripts 00 a 04 se sincronizaron con el esquema NO_CONTROL y sexo H/M
+  del archivo recibido. La consulta JOIN 4 ahora muestra solo Estado.
+  Se mantienen los cinco alumnos de prueba, sus domicilios y materias.
+- Para instalar desde cero: usar el script completo O los scripts 00 a 04
+  en orden (no ambos). Para una base existente: ejecutar solamente 05 como
+  TP_U3_AD si aun necesita permitir domicilios con solo Estado. No reiniciar
+  el esquema ni recargar catalogos/datos de prueba sobre una base existente.
+- En esta revision se verifico el XML, los cambios de fuente y la consistencia
+  de los scripts; no se ejecuto Oracle 19c ni NetBeans. Las pruebas de los
+  apartados anteriores corresponden a las revisiones previas.
