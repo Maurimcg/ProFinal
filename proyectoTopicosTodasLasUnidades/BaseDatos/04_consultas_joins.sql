@@ -1,14 +1,6 @@
--- 04_consultas_joins.sql
--- Instalacion nueva; ejecutar en orden 00, 01, 02, 03 y 04.
--- Conectar como TP_U3_AD / 123.
--- No combinar estos pasos con el script completo.
-
-WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
-
 SET LINESIZE 250
 SET PAGESIZE 100
 
--- 1. Alumnos con su carrera y sexo (INNER JOIN)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        C.NOMBRE      AS CARRERA,
@@ -21,8 +13,6 @@ SELECT A.NO_CONTROL,
  WHERE A.ESTATUS = 'A'
  ORDER BY C.NOMBRE, A.AP_PATERNO;
 
-
--- 2. Total de alumnos por carrera y sexo (JOIN + GROUP BY)
 SELECT C.NOMBRE      AS CARRERA,
        S.DESCRIPCION AS SEXO,
        COUNT(*)      AS TOTAL_ALUMNOS
@@ -33,8 +23,6 @@ SELECT C.NOMBRE      AS CARRERA,
  GROUP BY C.NOMBRE, S.DESCRIPCION
  ORDER BY C.NOMBRE, S.DESCRIPCION;
 
-
--- 3. Mujeres inscritas en Ing. Sistemas Computacionales (filtro por carrera y sexo)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        A.CORREO
@@ -45,8 +33,6 @@ SELECT A.NO_CONTROL,
    AND S.ID_SEXO = 'M'
    AND A.ESTATUS = 'A';
 
-
--- 4. Alumnos con su estado (ALUMNO + DOMICILIO + CAT_ESTADOS)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        E.NOMBRE AS ESTADO
@@ -55,8 +41,6 @@ SELECT A.NO_CONTROL,
   JOIN CAT_ESTADOS E ON E.ID_ESTADO = D.ID_ESTADO
  ORDER BY E.NOMBRE;
 
-
--- 5. Materias de cada alumno en una sola fila (ALUMNO + ALUMNO_MATERIA + CAT_MATERIAS)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO AS ALUMNO,
        COUNT(*) AS NUM_MATERIAS,
@@ -67,8 +51,6 @@ SELECT A.NO_CONTROL,
  GROUP BY A.NO_CONTROL, A.NOMBRE, A.AP_PATERNO
  ORDER BY A.NO_CONTROL;
 
-
--- 6. Alumnos inscritos por materia, incluyendo materias sin alumnos (LEFT JOIN)
 SELECT M.NOMBRE            AS MATERIA,
        COUNT(AM.NO_CONTROL) AS ALUMNOS_INSCRITOS
   FROM CAT_MATERIAS M
@@ -76,9 +58,6 @@ SELECT M.NOMBRE            AS MATERIA,
  GROUP BY M.NOMBRE
  ORDER BY ALUMNOS_INSCRITOS DESC, M.NOMBRE;
 
-
--- 7. Carreras activas con numero de alumnos y promedio general (LEFT JOIN)
---    Las carreras sin alumnos aparecen con 0.
 SELECT C.NOMBRE                   AS CARRERA,
        COUNT(A.NO_CONTROL)         AS TOTAL_ALUMNOS,
        NVL(ROUND(AVG(A.PROMEDIO), 2), 0) AS PROMEDIO_GENERAL
@@ -89,8 +68,6 @@ SELECT C.NOMBRE                   AS CARRERA,
  GROUP BY C.NOMBRE
  ORDER BY TOTAL_ALUMNOS DESC, C.NOMBRE;
 
-
--- 8. Vista completa: alumno, sexo, carrera, estado y numero de materias
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        S.DESCRIPCION AS SEXO,

@@ -1,19 +1,6 @@
--- 02_DML_catalogos.sql
--- Instalacion nueva; ejecutar en orden 00, 01, 02, 03 y 04.
--- Conectar como TP_U3_AD / 123.
--- No combinar estos pasos con el script completo.
-
-WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
-
--- -----------------------------------------------------------------------------
---  CAT_SEXOS
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_SEXOS (ID_SEXO, DESCRIPCION) VALUES ('M', 'Mujer');
 INSERT INTO CAT_SEXOS (ID_SEXO, DESCRIPCION) VALUES ('H', 'Hombre');
 
--- -----------------------------------------------------------------------------
---  CAT_ESTADOS (32 entidades federativas)
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Aguascalientes');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Baja California');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Baja California Sur');
@@ -47,18 +34,12 @@ INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Veracruz');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Yucatan');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Zacatecas');
 
--- -----------------------------------------------------------------------------
---  CAT_CARRERAS
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Sistemas Computacionales');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Quimica');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Industrial');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Gestion Empresarial');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Logistica');
 
--- -----------------------------------------------------------------------------
---  CAT_MATERIAS (catalogo de CatalogoController + checkboxes de los formularios)
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_MATERIAS (NOMBRE) VALUES ('Matematicas discretas');
 INSERT INTO CAT_MATERIAS (NOMBRE) VALUES ('Fundamentos de programacion');
 INSERT INTO CAT_MATERIAS (NOMBRE) VALUES ('Fisica general');

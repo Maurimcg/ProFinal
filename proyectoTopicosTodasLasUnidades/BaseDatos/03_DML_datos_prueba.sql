@@ -1,13 +1,3 @@
--- 03_DML_datos_prueba.sql
--- Instalacion nueva; ejecutar en orden 00, 01, 02, 03 y 04.
--- Conectar como TP_U3_AD / 123.
--- No combinar estos pasos con el script completo.
-
-WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
-
--- -----------------------------------------------------------------------------
---  ALUMNOS
--- -----------------------------------------------------------------------------
 INSERT INTO ALUMNO (NO_CONTROL, NOMBRE, AP_PATERNO, AP_MATERNO, ID_SEXO, FECHA_NACIMIENTO,
                     CORREO, ID_CARRERA, SEMESTRE, PROMEDIO)
 VALUES ('22130001', 'Ana Sofia', 'Lopez', 'Martinez',
@@ -48,10 +38,6 @@ VALUES ('24130005', 'Valeria', 'Sanchez', 'Morales',
         (SELECT ID_CARRERA FROM CAT_CARRERAS WHERE NOMBRE = 'Ing. Gestion Empresarial'),
         1, 9.50);
 
-
--- -----------------------------------------------------------------------------
---  DOMICILIOS (uno por alumno)
--- -----------------------------------------------------------------------------
 INSERT INTO DOMICILIO (NO_CONTROL, ID_ESTADO, MUNICIPIO, CIUDAD, COLONIA, CALLE,
                        NUM_EXTERIOR, NUM_INTERIOR, CODIGO_POSTAL)
 VALUES ('22130001',
@@ -82,11 +68,6 @@ VALUES ('24130005',
         (SELECT ID_ESTADO FROM CAT_ESTADOS WHERE NOMBRE = 'Ciudad de Mexico'),
         'Coyoacan', 'Ciudad de Mexico', 'Del Carmen', 'Calle Allende', '24', NULL, '04100');
 
-
--- -----------------------------------------------------------------------------
---  MATERIAS DE CADA ALUMNO (entre 1 y 7, como en la aplicacion)
--- -----------------------------------------------------------------------------
--- Ana Sofia (5 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
@@ -94,7 +75,6 @@ SELECT A.NO_CONTROL, M.ID_MATERIA
    AND M.NOMBRE IN ('Matematicas discretas', 'Fundamentos de programacion',
                     'Calculo integral', 'Ingles I', 'Taller de investigacion');
 
--- Carlos Eduardo (4 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
@@ -102,7 +82,6 @@ SELECT A.NO_CONTROL, M.ID_MATERIA
    AND M.NOMBRE IN ('Investigacion de operaciones', 'Fisica general',
                     'Taller de etica', 'Calculo diferencial');
 
--- Maria Fernanda (6 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
@@ -110,14 +89,12 @@ SELECT A.NO_CONTROL, M.ID_MATERIA
    AND M.NOMBRE IN ('Quimica', 'Calculo diferencial', 'Fisica general',
                     'Ciencias naturales', 'Taller de etica', 'Ingles I');
 
--- Jose Luis (3 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
  WHERE A.NO_CONTROL = '23130004'
    AND M.NOMBRE IN ('Fundamentos de programacion', 'Matematicas discretas', 'Robotica');
 
--- Valeria (7 materias, el maximo)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M

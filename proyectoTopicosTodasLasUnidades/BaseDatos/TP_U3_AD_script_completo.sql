@@ -1,88 +1,12 @@
--- =============================================================================
---  TP_U3_AD_script_completo.sql
---  Sistema de Control Escolar (proyecto TP_U3_A1) - Oracle 19c sin PDB (non-CDB)
---
---  Todo en un solo archivo: usuario, esquema (DDL), catalogos y datos de
---  prueba (DML) y consultas con JOIN.
---
---  COMO EJECUTARLO (SQL*Plus, en una terminal dentro de la carpeta del archivo):
---     sqlplus /nolog
---     CONN SYS/ORACLE AS SYSDBA
---     @TP_U3_AD_script_completo.sql
---  (ORACLE es la contrasena de SYS de los ejemplos del docente; usa la tuya.)
---  En SQL Developer: conexion SYS como SYSDBA, abrir este archivo y F5.
---
---  La seccion 1 se ejecuta como SYS; a partir de la seccion 2 el propio script
---  se conecta como TP_U3_AD / 123.
---
---  Solo para instalaciones nuevas. Si el usuario ya existe, se detiene.
---  Para bases existentes, usar 05_domicilio_solo_estado.sql como TP_U3_AD.
---  Archivo sin acentos (solo ASCII): no requiere configurar codificacion.
---
---  Modelo (las tablas de catalogo llevan el prefijo CAT_):
---
---     CAT_SEXOS 1 --< N ALUMNO >-- N - 1 CAT_CARRERAS
---                         | 1
---               +---------+----------+
---               | 1                  | N
---           DOMICILIO          ALUMNO_MATERIA >-- N - 1 CAT_MATERIAS
---               | N
---               +--> 1 CAT_ESTADOS
---
---  * ALUMNO - CAT_MATERIAS es N:M (un alumno lleva varias materias y una
---    materia la llevan varios alumnos), por eso se resuelve con ALUMNO_MATERIA.
---  * ALUMNO - DOMICILIO es 1:1 (UNIQUE en DOMICILIO.NO_CONTROL).
---  * El alumno se identifica por su numero de control (NO_CONTROL es la
---    llave primaria de ALUMNO y la llave foranea en DOMICILIO y ALUMNO_MATERIA).
---
---  GENERATED ALWAYS AS IDENTITY (el ID se genera solo y va sumando):
---    CAT_ESTADOS, CAT_CARRERAS, CAT_MATERIAS y DOMICILIO.
---    No lo llevan: CAT_SEXOS (su clave es fija: 'M' Mujer, 'H' Hombre),
---    ALUMNO (su llave es el numero de control que asigna la escuela) ni
---    ALUMNO_MATERIA (su llave es la pareja NO_CONTROL + ID_MATERIA, que ademas
---    evita inscribir la misma materia dos veces al mismo alumno).
---
---  Columna ESTATUS ('A' = Activo, 'I' = Inactivo):
---    ALUMNO       : la baja de un alumno es logica, no se borra su historial.
---    CAT_CARRERAS : una carrera puede dejar de ofertarse, pero los alumnos
---                   que ya la cursan siguen apuntando a ella.
---    CAT_MATERIAS : igual que carrera, se puede retirar del catalogo sin
---                   romper las inscripciones existentes.
---    No la llevan CAT_SEXOS y CAT_ESTADOS (catalogos fijos que no cambian),
---    DOMICILIO (depende del alumno y sigue su estatus) ni ALUMNO_MATERIA
---    (es solo la relacion; si el alumno deja la materia se borra la fila).
--- =============================================================================
-
-
--- #############################################################################
---  1. USUARIO TP_U3_AD (ejecutado como SYS)
--- #############################################################################
-
-WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
--- No se borra un usuario existente.
-
--- La contrasena va entre comillas dobles porque empieza con un numero
 CREATE USER TP_U3_AD IDENTIFIED BY "123"
    DEFAULT TABLESPACE USERS
    TEMPORARY TABLESPACE TEMP
-   QUOTA UNLIMITED ON USERS;
+   QUOTA 20M ON USERS;
 
--- CONNECT  = iniciar sesion
--- RESOURCE = crear tablas, secuencias, triggers, procedimientos
 GRANT CONNECT, RESOURCE TO TP_U3_AD;
-
-
-
--- #############################################################################
---  2. ESQUEMA (DDL) - conectado como TP_U3_AD
--- #############################################################################
 
 CONNECT TP_U3_AD/123
 
--- -----------------------------------------------------------------------------
---  CATALOGOS
--- -----------------------------------------------------------------------------
--- Clave fija de una letra: 'M' = Mujer, 'H' = Hombre
 CREATE TABLE CAT_SEXOS (
    ID_SEXO      CHAR(1)       NOT NULL,
    DESCRIPCION  VARCHAR2(15)  NOT NULL,
@@ -116,15 +40,6 @@ CREATE TABLE CAT_MATERIAS (
    CONSTRAINT CK_CAT_MATERIAS_ESTATUS CHECK (ESTATUS IN ('A', 'I'))
 );
 
-
--- -----------------------------------------------------------------------------
---  ALUMNO
---  Reglas tomadas de ValidadorAlumno y AlumnoController:
---    - El numero de control identifica al alumno (llave primaria).
---    - Correo unico sin distinguir mayusculas (equalsIgnoreCase) y con
---      el mismo formato que valida la aplicacion.
---    - Semestre de 1 a 12, promedio de 0 a 10.
--- -----------------------------------------------------------------------------
 CREATE TABLE ALUMNO (
    NO_CONTROL        VARCHAR2(10)   NOT NULL,
    NOMBRE            VARCHAR2(50)   NOT NULL,
@@ -146,16 +61,8 @@ CREATE TABLE ALUMNO (
    CONSTRAINT CK_ALUMNO_ESTATUS    CHECK (ESTATUS IN ('A', 'I'))
 );
 
--- Correo unico sin importar mayusculas/minusculas
 CREATE UNIQUE INDEX UQ_ALUMNO_CORREO ON ALUMNO (LOWER(CORREO));
 
-
--- -----------------------------------------------------------------------------
---  DOMICILIO (1:1 con ALUMNO)
---  Solo Estado es obligatorio en el formulario. Los demas campos son opcionales
---  y se conservan para compatibilidad e historial.
---  Si se borra fisicamente un alumno, su domicilio se borra con el.
--- -----------------------------------------------------------------------------
 CREATE TABLE DOMICILIO (
    ID_DOMICILIO   NUMBER(10)    GENERATED ALWAYS AS IDENTITY,
    NO_CONTROL     VARCHAR2(10)  NOT NULL,
@@ -174,11 +81,6 @@ CREATE TABLE DOMICILIO (
    CONSTRAINT CK_DOMICILIO_CP     CHECK (REGEXP_LIKE(CODIGO_POSTAL, '^[0-9]{5}$'))
 );
 
-
--- -----------------------------------------------------------------------------
---  ALUMNO_MATERIA (N:M entre ALUMNO y CAT_MATERIAS)
---  El maximo de 7 materias por alumno lo sigue validando la aplicacion.
--- -----------------------------------------------------------------------------
 CREATE TABLE ALUMNO_MATERIA (
    NO_CONTROL  VARCHAR2(10)  NOT NULL,
    ID_MATERIA  NUMBER(4)     NOT NULL,
@@ -187,21 +89,9 @@ CREATE TABLE ALUMNO_MATERIA (
    CONSTRAINT FK_AM_MATERIA     FOREIGN KEY (ID_MATERIA) REFERENCES CAT_MATERIAS (ID_MATERIA)
 );
 
-
-
--- #############################################################################
---  3. CATALOGOS (DML)
--- #############################################################################
-
--- -----------------------------------------------------------------------------
---  CAT_SEXOS
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_SEXOS (ID_SEXO, DESCRIPCION) VALUES ('M', 'Mujer');
 INSERT INTO CAT_SEXOS (ID_SEXO, DESCRIPCION) VALUES ('H', 'Hombre');
 
--- -----------------------------------------------------------------------------
---  CAT_ESTADOS (32 entidades federativas)
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Aguascalientes');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Baja California');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Baja California Sur');
@@ -235,18 +125,12 @@ INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Veracruz');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Yucatan');
 INSERT INTO CAT_ESTADOS (NOMBRE) VALUES ('Zacatecas');
 
--- -----------------------------------------------------------------------------
---  CAT_CARRERAS
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Sistemas Computacionales');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Quimica');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Industrial');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Gestion Empresarial');
 INSERT INTO CAT_CARRERAS (NOMBRE) VALUES ('Ing. Logistica');
 
--- -----------------------------------------------------------------------------
---  CAT_MATERIAS (catalogo de CatalogoController + checkboxes de los formularios)
--- -----------------------------------------------------------------------------
 INSERT INTO CAT_MATERIAS (NOMBRE) VALUES ('Matematicas discretas');
 INSERT INTO CAT_MATERIAS (NOMBRE) VALUES ('Fundamentos de programacion');
 INSERT INTO CAT_MATERIAS (NOMBRE) VALUES ('Fisica general');
@@ -262,15 +146,6 @@ INSERT INTO CAT_MATERIAS (NOMBRE) VALUES ('Calculo integral');
 
 COMMIT;
 
-
-
--- #############################################################################
---  4. DATOS DE PRUEBA: 5 ALUMNOS CON DOMICILIO Y MATERIAS (DML)
--- #############################################################################
-
--- -----------------------------------------------------------------------------
---  ALUMNOS
--- -----------------------------------------------------------------------------
 INSERT INTO ALUMNO (NO_CONTROL, NOMBRE, AP_PATERNO, AP_MATERNO, ID_SEXO, FECHA_NACIMIENTO,
                     CORREO, ID_CARRERA, SEMESTRE, PROMEDIO)
 VALUES ('22130001', 'Ana Sofia', 'Lopez', 'Martinez',
@@ -311,10 +186,6 @@ VALUES ('24130005', 'Valeria', 'Sanchez', 'Morales',
         (SELECT ID_CARRERA FROM CAT_CARRERAS WHERE NOMBRE = 'Ing. Gestion Empresarial'),
         1, 9.50);
 
-
--- -----------------------------------------------------------------------------
---  DOMICILIOS (uno por alumno)
--- -----------------------------------------------------------------------------
 INSERT INTO DOMICILIO (NO_CONTROL, ID_ESTADO, MUNICIPIO, CIUDAD, COLONIA, CALLE,
                        NUM_EXTERIOR, NUM_INTERIOR, CODIGO_POSTAL)
 VALUES ('22130001',
@@ -345,11 +216,6 @@ VALUES ('24130005',
         (SELECT ID_ESTADO FROM CAT_ESTADOS WHERE NOMBRE = 'Ciudad de Mexico'),
         'Coyoacan', 'Ciudad de Mexico', 'Del Carmen', 'Calle Allende', '24', NULL, '04100');
 
-
--- -----------------------------------------------------------------------------
---  MATERIAS DE CADA ALUMNO (entre 1 y 7, como en la aplicacion)
--- -----------------------------------------------------------------------------
--- Ana Sofia (5 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
@@ -357,7 +223,6 @@ SELECT A.NO_CONTROL, M.ID_MATERIA
    AND M.NOMBRE IN ('Matematicas discretas', 'Fundamentos de programacion',
                     'Calculo integral', 'Ingles I', 'Taller de investigacion');
 
--- Carlos Eduardo (4 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
@@ -365,7 +230,6 @@ SELECT A.NO_CONTROL, M.ID_MATERIA
    AND M.NOMBRE IN ('Investigacion de operaciones', 'Fisica general',
                     'Taller de etica', 'Calculo diferencial');
 
--- Maria Fernanda (6 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
@@ -373,14 +237,12 @@ SELECT A.NO_CONTROL, M.ID_MATERIA
    AND M.NOMBRE IN ('Quimica', 'Calculo diferencial', 'Fisica general',
                     'Ciencias naturales', 'Taller de etica', 'Ingles I');
 
--- Jose Luis (3 materias)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
  WHERE A.NO_CONTROL = '23130004'
    AND M.NOMBRE IN ('Fundamentos de programacion', 'Matematicas discretas', 'Robotica');
 
--- Valeria (7 materias, el maximo)
 INSERT INTO ALUMNO_MATERIA (NO_CONTROL, ID_MATERIA)
 SELECT A.NO_CONTROL, M.ID_MATERIA
   FROM ALUMNO A, CAT_MATERIAS M
@@ -391,16 +253,9 @@ SELECT A.NO_CONTROL, M.ID_MATERIA
 
 COMMIT;
 
-
-
--- #############################################################################
---  5. CONSULTAS CON JOIN
--- #############################################################################
-
 SET LINESIZE 250
 SET PAGESIZE 100
 
--- 1. Alumnos con su carrera y sexo (INNER JOIN)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        C.NOMBRE      AS CARRERA,
@@ -413,8 +268,6 @@ SELECT A.NO_CONTROL,
  WHERE A.ESTATUS = 'A'
  ORDER BY C.NOMBRE, A.AP_PATERNO;
 
-
--- 2. Total de alumnos por carrera y sexo (JOIN + GROUP BY)
 SELECT C.NOMBRE      AS CARRERA,
        S.DESCRIPCION AS SEXO,
        COUNT(*)      AS TOTAL_ALUMNOS
@@ -425,8 +278,6 @@ SELECT C.NOMBRE      AS CARRERA,
  GROUP BY C.NOMBRE, S.DESCRIPCION
  ORDER BY C.NOMBRE, S.DESCRIPCION;
 
-
--- 3. Mujeres inscritas en Ing. Sistemas Computacionales (filtro por carrera y sexo)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        A.CORREO
@@ -437,8 +288,6 @@ SELECT A.NO_CONTROL,
    AND S.ID_SEXO = 'M'
    AND A.ESTATUS = 'A';
 
-
--- 4. Alumnos con su estado (ALUMNO + DOMICILIO + CAT_ESTADOS)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        E.NOMBRE AS ESTADO
@@ -447,8 +296,6 @@ SELECT A.NO_CONTROL,
   JOIN CAT_ESTADOS E ON E.ID_ESTADO = D.ID_ESTADO
  ORDER BY E.NOMBRE;
 
-
--- 5. Materias de cada alumno en una sola fila (ALUMNO + ALUMNO_MATERIA + CAT_MATERIAS)
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO AS ALUMNO,
        COUNT(*) AS NUM_MATERIAS,
@@ -459,8 +306,6 @@ SELECT A.NO_CONTROL,
  GROUP BY A.NO_CONTROL, A.NOMBRE, A.AP_PATERNO
  ORDER BY A.NO_CONTROL;
 
-
--- 6. Alumnos inscritos por materia, incluyendo materias sin alumnos (LEFT JOIN)
 SELECT M.NOMBRE            AS MATERIA,
        COUNT(AM.NO_CONTROL) AS ALUMNOS_INSCRITOS
   FROM CAT_MATERIAS M
@@ -468,9 +313,6 @@ SELECT M.NOMBRE            AS MATERIA,
  GROUP BY M.NOMBRE
  ORDER BY ALUMNOS_INSCRITOS DESC, M.NOMBRE;
 
-
--- 7. Carreras activas con numero de alumnos y promedio general (LEFT JOIN)
---    Las carreras sin alumnos aparecen con 0.
 SELECT C.NOMBRE                   AS CARRERA,
        COUNT(A.NO_CONTROL)         AS TOTAL_ALUMNOS,
        NVL(ROUND(AVG(A.PROMEDIO), 2), 0) AS PROMEDIO_GENERAL
@@ -481,8 +323,6 @@ SELECT C.NOMBRE                   AS CARRERA,
  GROUP BY C.NOMBRE
  ORDER BY TOTAL_ALUMNOS DESC, C.NOMBRE;
 
-
--- 8. Vista completa: alumno, sexo, carrera, estado y numero de materias
 SELECT A.NO_CONTROL,
        A.NOMBRE || ' ' || A.AP_PATERNO || ' ' || A.AP_MATERNO AS ALUMNO,
        S.DESCRIPCION AS SEXO,

@@ -33,8 +33,7 @@ public class VentanaEdicion extends javax.swing.JFrame
 
         controllerEdicion = controller;
         alumno = alumnoEncontrado;
-        cargarCatalogo();
-        cargarDatosAlumno();
+        cargarCatalogo();   // al terminar coloca los datos del alumno
         configurarMenuPestañas();
         EstiloVentanas.formulario(this, jPanel2, scrollFormulario, panelFormulario,
                 jPnlDatosPersonales, jPnlDatosAcademicos, jPnlDomicilio, jButtonGuardar, jButtonCancelar);
@@ -68,22 +67,27 @@ public class VentanaEdicion extends javax.swing.JFrame
         jListMaterias.setVisibleRowCount(6);
         jListMaterias.setFixedCellWidth(320);
 
+        // Los catálogos se consultan en segundo plano con la pantalla de carga encima.
+        // Los datos del alumno se colocan hasta que los combos y la lista ya tienen opciones.
         CatalogoController catalogo = new CatalogoController();
-        try
-        {
-            jCbEstado.setModel(new javax.swing.DefaultComboBoxModel<>(catalogo.obtenerEstados().toArray(new ItemCatalogo[0])));
-            jCbSexo.setModel(new javax.swing.DefaultComboBoxModel<>(catalogo.obtenerSexo().toArray(new ItemCatalogo[0])));
-            jCbCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(catalogo.obtenerCarrera().toArray(new ItemCatalogo[0])));
-            jListMaterias.setListData(catalogo.obtenerMaterias().toArray(new ItemCatalogo[0]));
-        } catch (AppException e)
-        {
-            log.error("Error al cargar los catálogos", e);
-            jButtonGuardar.setEnabled(false);
-            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE));
-        }
+        Cargando.ejecutar(this, "Cargando catálogos…",
+                () -> List.of(catalogo.obtenerEstados(), catalogo.obtenerSexo(),
+                        catalogo.obtenerCarrera(), catalogo.obtenerMaterias()),
+                listas -> {
+                    jCbEstado.setModel(new javax.swing.DefaultComboBoxModel<>(listas.get(0).toArray(new ItemCatalogo[0])));
+                    jCbSexo.setModel(new javax.swing.DefaultComboBoxModel<>(listas.get(1).toArray(new ItemCatalogo[0])));
+                    jCbCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(listas.get(2).toArray(new ItemCatalogo[0])));
+                    jListMaterias.setListData(listas.get(3).toArray(new ItemCatalogo[0]));
+                    cargarDatosAlumno();
+                },
+                e -> {
+                    log.error("Error al cargar los catálogos", e);
+                    jButtonGuardar.setEnabled(false);
+                    JOptionPane.showMessageDialog(this,
+                            e.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                });
     }
     
     private void cargarDatosAlumno()
@@ -832,39 +836,38 @@ public class VentanaEdicion extends javax.swing.JFrame
         );
 
         // GUARDA ALUMNO (alumno, domicilio y materias en una sola transacción)
-        boolean edicionEstudiante;
-        try
-        {
-            edicionEstudiante = controllerEdicion.actualizarAlumno(nuevoAlumno);
-        } catch (AppException e)
-        {
-            log.warn("Edición rechazada, No. control {}: {}", noControl, e.getMessage());
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "No se pudo guardar",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        if (!edicionEstudiante)
-        {
-            log.warn("Edición rechazada, el alumno ya no está activo: {}", noControl);
-            JOptionPane.showMessageDialog(this,
-                    "El alumno ya no se encuentra registrado.",
-                    "Alumno no encontrado",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        JOptionPane.showMessageDialog(this,
-                "Alumno actualizado correctamente.",
-                "Alumno actualizado ",
-                JOptionPane.INFORMATION_MESSAGE);
-        VentanaConsulta ventana = new VentanaConsulta(controllerEdicion);
-        ventana.setVisible(true);
-        log.info("Datos actualizados correctamente para el alumno con Control: {}", noControl);
-        this.dispose();
+        // Se actualiza en segundo plano con la pantalla de carga encima.
+        Cargando.ejecutar(this, "Actualizando alumno…",
+                () -> controllerEdicion.actualizarAlumno(nuevoAlumno),
+                edicionEstudiante -> {
+                    if (!edicionEstudiante)
+                    {
+                        log.warn("Edición rechazada, el alumno ya no está activo: {}", noControl);
+                        JOptionPane.showMessageDialog(this,
+                                "El alumno ya no se encuentra registrado.",
+                                "Alumno no encontrado",
+                                JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+                    JOptionPane.showMessageDialog(this,
+                            "Alumno actualizado correctamente.",
+                            "Alumno actualizado ",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    VentanaConsulta ventana = new VentanaConsulta(controllerEdicion);
+                    ventana.setVisible(true);
+                    log.info("Datos actualizados correctamente para el alumno con Control: {}", noControl);
+                    this.dispose();
 
-        // LIMPIA TODOS LOS CAMPOS
-        limpiar();
+                    // LIMPIA TODOS LOS CAMPOS
+                    limpiar();
+                },
+                e -> {
+                    log.warn("Edición rechazada, No. control {}: {}", noControl, e.getMessage());
+                    JOptionPane.showMessageDialog(this,
+                            e.getMessage(),
+                            "No se pudo guardar",
+                            JOptionPane.WARNING_MESSAGE);
+                });
     }//GEN-LAST:event_jButtonGuardarActionPerformed
 
     private void limpiar()

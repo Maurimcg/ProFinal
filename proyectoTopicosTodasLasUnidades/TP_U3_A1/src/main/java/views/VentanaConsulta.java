@@ -144,6 +144,7 @@ public class VentanaConsulta extends javax.swing.JFrame
         filtroSexo.setEnabled(false);
         filtroEstado.setEnabled(false);
         jLabelEstado.setText("Cargando catálogos…");
+        Cargando.mostrar(this, "Cargando catálogos…");   // pantalla de carga mientras trabaja el hilo
 
         // Este hilo solo obtiene y prepara datos, sin tocar los componentes Swing.
         new Thread(() -> {
@@ -159,6 +160,7 @@ public class VentanaConsulta extends javax.swing.JFrame
                 // invokeLater devuelve el trabajo al EDT (Event Dispatch Thread),
                 // que es el único hilo que debe actualizar los controles de Swing.
                 SwingUtilities.invokeLater(() -> {
+                    Cargando.ocultar(this);
                     if (!isDisplayable()) return; // La ventana pudo cerrarse durante la carga.
                     System.out.println("Se llenan los combos en el hilo: " + Thread.currentThread().getName());
                     jCbCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(carreras.toArray(new ItemCatalogo[0])));
@@ -175,6 +177,7 @@ public class VentanaConsulta extends javax.swing.JFrame
                 log.error("Error al cargar los catálogos", e);
                 // Los mensajes de error también pertenecen al EDT.
                 SwingUtilities.invokeLater(() -> {
+                    Cargando.ocultar(this);
                     if (!isDisplayable()) return;
                     jLabelEstado.setText("No se pudieron cargar los catálogos.");
                     JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -209,39 +212,40 @@ public class VentanaConsulta extends javax.swing.JFrame
         }
     }
 
-    // Consulta en la base el alumno de la fila (null si no existe o hubo error)
-    private Alumno buscarAlumno(int fila)
+    // Consulta en segundo plano el alumno de la fila, con la pantalla de carga encima.
+    // Si lo encuentra, ejecuta 'siEncontrado'; si no existe o hay error, muestra el mensaje.
+    private void buscarAlumno(int fila, java.util.function.Consumer<Alumno> siEncontrado)
     {
         String noControl = jTableAlumnos.getValueAt(fila, 0).toString();
-        try
-        {
-            Alumno alumno = controllerConsulta.consultarPorNoControl(noControl);
-            if (alumno == null)
-            {
-                JOptionPane.showMessageDialog(this,
-                        "No se encontró al alumno.",
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE);
-            }
-            return alumno;
-        } catch (AppException e)
-        {
-            log.error("Error al consultar al alumno {}", noControl, e);
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE);
-            return null;
-        }
+        Cargando.ejecutar(this, "Cargando alumno…",
+                () -> controllerConsulta.consultarPorNoControl(noControl),
+                alumno -> {
+                    if (alumno == null)
+                    {
+                        JOptionPane.showMessageDialog(this,
+                                "No se encontró al alumno.",
+                                "Error",
+                                JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                    siEncontrado.accept(alumno);
+                },
+                e -> {
+                    log.error("Error al consultar al alumno {}", noControl, e);
+                    JOptionPane.showMessageDialog(this,
+                            e.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                });
     }
 
     private void mostrarInfo(int fila)
     {
-        Alumno alumno = buscarAlumno(fila);
-        if (alumno == null)
-        {
-            return;
-        }
+        buscarAlumno(fila, this::mostrarInfo);
+    }
+
+    private void mostrarInfo(Alumno alumno)
+    {
         StringBuilder materiasTexto = new StringBuilder();
         for (ItemCatalogo materia : alumno.getMaterias())
         {
@@ -269,14 +273,11 @@ public class VentanaConsulta extends javax.swing.JFrame
 
     private void editarAlumno(int fila)
     {
-        Alumno alumno = buscarAlumno(fila);
-        if (alumno == null)
-        {
-            return;
-        }
-        VentanaEdicion ventana = new VentanaEdicion(controllerConsulta, alumno);
-        ventana.setVisible(true);
-        this.dispose();
+        buscarAlumno(fila, alumno -> {
+            VentanaEdicion ventana = new VentanaEdicion(controllerConsulta, alumno);
+            ventana.setVisible(true);
+            this.dispose();
+        });
     }
 
     private void eliminarAlumno(int fila)
@@ -300,34 +301,32 @@ public class VentanaConsulta extends javax.swing.JFrame
             return;
         }
 
-        //  BAJA DEL ALUMNO (baja lógica: ESTATUS = 'I')
-        boolean eliminarEstudiante;
-        try
-        {
-            eliminarEstudiante = controllerConsulta.eliminarAlumno(noControl);
-        } catch (AppException e)
-        {
-            log.error("Error al dar de baja al alumno {}", noControl, e);
-            JOptionPane.showMessageDialog(this,
-                    e.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (!eliminarEstudiante)
-        {
-            JOptionPane.showMessageDialog(this,
-                    "El alumno no se encontró o ya estaba dado de baja.",
-                    "Error",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        log.info("Alumno dado de baja. Control: {}", noControl);
-        JOptionPane.showMessageDialog(this,
-                "ALUMNO ELIMINADO CORRECTAMENTE",
-                "Alumno eliminado",
-                JOptionPane.INFORMATION_MESSAGE);
-        jButtonMostrarActionPerformed(null);
+        //  BAJA DEL ALUMNO (baja lógica: ESTATUS = 'I'), en segundo plano
+        Cargando.ejecutar(this, "Dando de baja al alumno…",
+                () -> controllerConsulta.eliminarAlumno(noControl),
+                eliminarEstudiante -> {
+                    if (!eliminarEstudiante)
+                    {
+                        JOptionPane.showMessageDialog(this,
+                                "El alumno no se encontró o ya estaba dado de baja.",
+                                "Error",
+                                JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+                    log.info("Alumno dado de baja. Control: {}", noControl);
+                    JOptionPane.showMessageDialog(this,
+                            "ALUMNO ELIMINADO CORRECTAMENTE",
+                            "Alumno eliminado",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    jButtonMostrarActionPerformed(null);
+                },
+                e -> {
+                    log.error("Error al dar de baja al alumno {}", noControl, e);
+                    JOptionPane.showMessageDialog(this,
+                            e.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                });
     }
 
     private void mostrarMensaje(String mensaje)
@@ -643,15 +642,20 @@ public class VentanaConsulta extends javax.swing.JFrame
                 return;
             }
         }
-        List<AlumnoResumen> alumnos;
-        try {
-            alumnos = controllerConsulta.consultarAlumnos();
-        } catch (AppException e) {
-            log.error("Error al consultar los alumnos", e);
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        // Se aplican juntos los filtros sin cambiar las consultas SQL existentes.
+        // La consulta a Oracle corre en segundo plano con la pantalla de carga encima.
+        Double filtroPromedioFinal = promedio;
+        Cargando.ejecutar(this, "Consultando alumnos…",
+                () -> controllerConsulta.consultarAlumnos(),
+                alumnos -> aplicarFiltros(alumnos, busqueda, filtroPromedioFinal),
+                e -> {
+                    log.error("Error al consultar los alumnos", e);
+                    JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                });
+    }//GEN-LAST:event_jButtonMostrarActionPerformed
+
+    // Se aplican juntos los filtros sin cambiar las consultas SQL existentes.
+    private void aplicarFiltros(List<AlumnoResumen> alumnos, String busqueda, Double promedio)
+    {
         List<AlumnoResumen> resultados = new ArrayList<>();
         for (AlumnoResumen a : alumnos) {
             if ((contiene(a.getNombreCompleto(), busqueda) || contiene(a.getNoControl(), busqueda))
@@ -663,7 +667,7 @@ public class VentanaConsulta extends javax.swing.JFrame
         }
         if (resultados.isEmpty()) mostrarMensaje("Sin resultados");
         else cargarTabla(resultados);
-    }//GEN-LAST:event_jButtonMostrarActionPerformed
+    }
 
 
     // El promedio indica el inicio del rango, sin redondear las calificaciones guardadas.
@@ -715,17 +719,18 @@ public class VentanaConsulta extends javax.swing.JFrame
         if (archivo.exists() && JOptionPane.showConfirmDialog(this,
                 "El archivo ya existe. ¿Desea reemplazarlo?", "Confirmar reemplazo",
                 JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-        try
-        {
-            ReporteAlumnos.generar(jTableAlumnos, archivo.toPath());
-            JOptionPane.showMessageDialog(this, "PDF generado correctamente:\n" + archivo.getAbsolutePath(),
-                    "Reporte de alumnos", JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception e)
-        {
-            log.error("Error al generar el PDF", e);
-            JOptionPane.showMessageDialog(this, "No se pudo generar el PDF: " + e.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
-        }
+        // El PDF se genera en segundo plano; la capa de carga bloquea la tabla mientras tanto,
+        // así sus filas no cambian durante la exportación.
+        java.io.File destino = archivo;
+        Cargando.ejecutar(this, "Generando PDF…",
+                () -> { ReporteAlumnos.generar(jTableAlumnos, destino.toPath()); return null; },
+                sinResultado -> JOptionPane.showMessageDialog(this, "PDF generado correctamente:\n" + destino.getAbsolutePath(),
+                        "Reporte de alumnos", JOptionPane.INFORMATION_MESSAGE),
+                e -> {
+                    log.error("Error al generar el PDF", e);
+                    JOptionPane.showMessageDialog(this, "No se pudo generar el PDF: " + e.getMessage(),
+                            "Error", JOptionPane.ERROR_MESSAGE);
+                });
     }//GEN-LAST:event_jButtonPdfActionPerformed
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
